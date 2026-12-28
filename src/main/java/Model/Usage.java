@@ -19,7 +19,12 @@ public abstract class Usage<C extends Core<? super U>, U extends Feature,D exten
 
 
 	@Getter private ElemWithMult multiplicity;
+	/** All usages this usage specializes: its redefinitions and its subsettings, in declared order. */
 	@Getter private List<Usage<?, ?, ?>> specializations = List.of();
+	/** Usages this usage redefines ({@code :>>}), each where it is declared. */
+	@Getter private List<Usage<?, ?, ?>> redefinitions = List.of();
+	/** Usages this usage subsets ({@code :>}), resolved in this usage's context. */
+	@Getter private List<Usage<?, ?, ?>> subsettings = List.of();
 	@Getter private Optional<D> definition = Optional.empty();
 
 	protected Usage(U sysmlElement, Mapper newMappe) {
@@ -30,7 +35,7 @@ public abstract class Usage<C extends Core<? super U>, U extends Feature,D exten
 	@Override
 	public void fillSlots() {
 		super.fillSlots();
-		specializations = mapSpecializations();
+		mapSpecializations();
 		List<Classifier> definitions = sysmlElement.getType().stream()
 				.filter(Classifier.class::isInstance).map(Classifier.class::cast)
 				.filter(x -> !instance.getNewUtil().isFromStandardLibrary(x)).toList();
@@ -60,9 +65,11 @@ public abstract class Usage<C extends Core<? super U>, U extends Feature,D exten
 		throw new IllegalArgumentException("Multiple unrelated definitions found: " + mostSpecific.stream().map(Classifier::getQualifiedName).toList());
 	}
 
-	private List<Usage<?, ?, ?>> mapSpecializations() {
+	private void mapSpecializations() {
 		Class<Usage<?, ?, ?>> usageClass = Slots.rawClassOf(Usage.class);
-		List<Usage<?, ?, ?>> result = new ArrayList<>();
+		List<Usage<?, ?, ?>> all = new ArrayList<>();
+		List<Usage<?, ?, ?>> redefined = new ArrayList<>();
+		List<Usage<?, ?, ?>> subsetted = new ArrayList<>();
 		for (Subsetting subsetting : sysmlElement.getOwnedSubsetting()) {
 			if (subsetting instanceof ReferenceSubsetting) {
 				continue;
@@ -71,9 +78,34 @@ public abstract class Usage<C extends Core<? super U>, U extends Feature,D exten
 			if (general == null || instance.getNewUtil().isfromLibraryRawType(general) || instance.getNewUtil().isFromStandardLibrary(general)) {
 				continue;
 			}
-			result.add(instance.mapChain(general.getChainingFeature().isEmpty() ? List.of(general) : general.getChainingFeature(), this, usageClass));
+			if (subsetting instanceof Redefinition && general.getChainingFeature().isEmpty()) {
+				// In this usage's context the redefined feature is replaced by this usage,
+				// so it is mapped where it is declared.
+				AbstractType<?, ?> mapped = mapDeclared(general);
+				if (!usageClass.isInstance(mapped)) {
+					throw new IllegalStateException("Redefined feature '%s' mapped as %s, expected %s"
+							.formatted(general.getName(), mapped == null ? "nothing" : mapped.getClass().getSimpleName(), usageClass.getSimpleName()));
+				}
+				Usage<?, ?, ?> usage = usageClass.cast(mapped);
+				redefined.add(usage);
+				all.add(usage);
+			} else {
+				Usage<?, ?, ?> usage = instance.mapChain(general.getChainingFeature().isEmpty() ? List.of(general) : general.getChainingFeature(), this, usageClass);
+				if (subsetting instanceof Redefinition) redefined.add(usage);
+				else subsetted.add(usage);
+				all.add(usage);
+			}
 		}
-		return result;
+		specializations = List.copyOf(all);
+		redefinitions = List.copyOf(redefined);
+		subsettings = List.copyOf(subsetted);
+	}
+
+	/** Maps a feature in the context of the types that own it, from the outermost one in. */
+	private AbstractType<?, ?> mapDeclared(Type type) {
+		Type owner = type instanceof Feature feature ? feature.getOwningType() : null;
+		AbstractType<?, ?> context = owner == null ? null : mapDeclared(owner);
+		return instance.map(type, context);
 	}
 
 	public Optional<FeatureDirectionKind> getDirection() {
