@@ -11,23 +11,10 @@ import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
 
-public abstract class AbstractType<T extends org.omg.sysml.lang.sysml.Type, C extends Core<? super T>> implements CoreApi<C> {
+public abstract class AbstractType<T extends org.omg.sysml.lang.sysml.Type, C extends Core<? super T>> extends Namespace<T> implements CoreApi<C> {
 
-	// set by the parser right after construction, from the core named in the mapping annotation
 	private C core;
 
-
-	protected Mapper instance;
-
-	@Getter
-	protected T sysmlElement;
-
-	@Getter
-	private final String name;
-
-	@Getter
-	@Setter
-	private UUID id;
 
 	@Getter
 	@Setter
@@ -37,12 +24,8 @@ public abstract class AbstractType<T extends org.omg.sysml.lang.sysml.Type, C ex
 	private Optional<AbstractType<?,?>> parent = Optional.empty();
 
 
-
-
 	public AbstractType(T sysmlElement, Mapper mapper) {
-		this.sysmlElement = sysmlElement;
-		this.name = sysmlElement.getName();
-		this.instance = mapper;
+		super(sysmlElement, mapper);
 
 	}
 
@@ -57,7 +40,9 @@ public abstract class AbstractType<T extends org.omg.sysml.lang.sysml.Type, C ex
 	}
 
 
-	public void fillSlots() { getCore().fillSlots(this); }
+	public void fillSlots() {
+		super.fillSlots();
+		getCore().fillSlots(this); }
 
 	@Override
 	public C getCore() {

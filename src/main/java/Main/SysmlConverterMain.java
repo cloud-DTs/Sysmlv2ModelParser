@@ -94,7 +94,7 @@ public class SysmlConverterMain {
 		Mapper mapper = getMapper();
 		executor.executeGeneralRules(newUtil);
 		mapper.parse();
-		result = new ResultConverter(new TwinDataBase(mapper.getMapperMap().values()));
+		result = new ResultConverter(new TwinDataBase(mapper.getMapperMap().values(), mapper.getRootElements()));
 		executor.executeSemanticRules(newUtil,result);
 
 	}

@@ -19,6 +19,10 @@ public class ResultConverter {
 	}
 
 
+	public List<Model.Package> getRootElements() {
+		return List.copyOf(twinDataBase.getRootElements());
+	}
+
 	public List<AbstractType<?,?>> getAll() {
 		return List.copyOf(twinDataBase.getElements().values());
 	}

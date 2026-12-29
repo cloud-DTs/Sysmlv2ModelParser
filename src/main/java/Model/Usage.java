@@ -47,7 +47,6 @@ public abstract class Usage<C extends Core<? super U>, U extends Feature,D exten
 		if(mappedDef == null){
 			return;
 		}
-		// typed map throws a clear error if the definition does not fit the D of this usage class
 		definition = Optional.of(instance.map(def, null, Slots.<D>rawClassOf(instance.getRequiredDefinitionType(getClass()))));
 	}
 

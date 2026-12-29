@@ -25,6 +25,7 @@ public class Mapper {
 	NewUtil newUtil;
 
 	@Getter private Map<UUID, AbstractType<?,?>> mapperMap = new HashMap<>();
+	@Getter private final List<Model.Package> rootElements = new ArrayList<>();
 
 
 	public Mapper(Scanner scanner,NewUtil newUtil) {
@@ -32,18 +33,38 @@ public class Mapper {
 		this.newUtil = newUtil;
 	}
 
-	// definition type the given usage class accepts (from its D type parameter)
 	public Class<?> getRequiredDefinitionType(Class<?> usageClass) {
 		return scanner.requiredDefinitionType(usageClass);
 	}
 
 	public void parse() {
-		for(RawType rawType:List.of(newUtil.getResourceContainer().getLibraryResources(), newUtil.getResourceContainer().getUserResources())){
-			for (Element rootElement : rawType.getRootElement()) {
-				start(rootElement);
+		for (Element rootElement : newUtil.getResourceContainer().getLibraryResources().getRootElement()) {
+			start(rootElement);
+		}
+		for (Element rootElement : newUtil.getResourceContainer().getUserResources().getRootElement()) {
+			for (Element el : rootElement.getOwnedElement()) {
+				if (el instanceof Package pkg) {
+					rootElements.add(startPackage(pkg));
+				}
+				if (el instanceof Type elType) {
+					map(elType, null);
+				}
 			}
 		}
+	}
 
+	private Model.Package startPackage(Package pkg) {
+		Model.Package created = new Model.Package(pkg, this);
+		created.fillSlots();
+		for (Element el : pkg.getOwnedElement()) {
+			if (el instanceof Package) {
+				start(el);
+			}
+			if (el instanceof Type elType && map(elType, null) instanceof Model.Definition<?, ?> definition) {
+				created.getDefinitions().add(definition);
+			}
+		}
+		return created;
 	}
 
 	public void start(org.omg.sysml.lang.sysml.Element element) {

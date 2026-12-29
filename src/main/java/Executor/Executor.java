@@ -3,6 +3,7 @@ package Executor;
 
 import Main.ResultConverter;
 import Mapper.NewUtil;
+import Rules.PackageStructureRule;
 
 import java.util.List;
 
@@ -16,6 +17,7 @@ public abstract class Executor {
 	}
 
 	public void executeSemanticRules(NewUtil newUtil, ResultConverter resultConverter) throws SemanticException {
+		new PackageStructureRule(newUtil).isValid(resultConverter);
 		for (SemanticRule rule : getSemanticRules(newUtil)) rule.isValid(resultConverter);
 	}
 }
